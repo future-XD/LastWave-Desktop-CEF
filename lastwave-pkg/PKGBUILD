@@ -1,0 +1,107 @@
+# Maintainer: Bhavishya <local>
+pkgname=lastwave-desktop-cef
+pkgver=3.2.0
+pkgrel=1
+pkgdesc="LastWave Desktop YouTube Music client (Tauri 3 + Chromium CEF native Linux build)"
+arch=('x86_64')
+url="https://github.com/Clash-Projects/LastWave-Desktop"
+license=('custom')
+depends=(
+  'gtk4'
+  'mpv'
+  'nss'
+  'nspr'
+  'at-spi2-core'
+  'libcups'
+  'libdrm'
+  'mesa'
+  'alsa-lib'
+  'libx11'
+  'libxcomposite'
+  'libxdamage'
+  'libxext'
+  'libxfixes'
+  'libxrandr'
+  'libxcb'
+  'libxkbcommon'
+  'pango'
+  'cairo'
+  'dbus'
+  'hicolor-icon-theme'
+)
+makedepends=('rust' 'cargo' 'bun')
+provides=('lastwave-desktop')
+conflicts=('lastwave-desktop' 'lastwave-desktop-bin')
+options=('!strip' '!debug' '!lto')
+
+_srcdir="${LASTWAVE_SRC:-$HOME/LastWave-Desktop}"
+
+build() {
+  cd "$_srcdir"
+  #bun install --frozen-lockfile || bun install
+  #bun run tauri build --no-bundle
+}
+
+package() {
+  cd "$_srcdir"
+  local appdir="$pkgdir/usr/lib/lastwave-desktop"
+  local rel="target/release"
+
+  install -dm755 "$appdir"
+  install -Dm755 "$rel/lastwave" "$appdir/lastwave"
+
+  local cef_src=""
+  if [[ -f "$rel/libcef.so" ]]; then
+    cef_src="$rel"
+  elif [[ -n "${CEF_PATH:-}" && -f "$CEF_PATH/libcef.so" ]]; then
+    cef_src="$CEF_PATH"
+  else
+    cef_src="$(find "${XDG_CACHE_HOME:-$HOME/.cache}/tauri-cef" -maxdepth 3 -name 'libcef.so' -printf '%h\n' 2>/dev/null | head -n1)"
+  fi
+
+  if [[ -z "$cef_src" ]]; then
+    echo "ERROR: Could not locate libcef.so in $rel or ~/.cache/tauri-cef" >&2
+    return 1
+  fi
+
+  for f in "$cef_src"/*.so "$cef_src"/*.so.* "$cef_src"/*.bin "$cef_src"/*.dat "$cef_src"/*.pak "$cef_src"/*.json; do
+    [[ -e "$f" ]] && cp -a "$f" "$appdir/"
+  done
+  if [[ -d "$cef_src/locales" ]]; then
+    cp -a "$cef_src/locales" "$appdir/"
+  fi
+  if [[ -f "$cef_src/chrome-sandbox" ]]; then
+    install -Dm4755 "$cef_src/chrome-sandbox" "$appdir/chrome-sandbox"
+  fi
+  echo "1
+  "
+  install -Dm644 "src-tauri/assets/po_token.html" "$appdir/assets/po_token.html"
+  ln -s /usr/lib/lastwave-desktop "$pkgdir/usr/lib/LastWave"
+
+  install -dm755 "$pkgdir/usr/bin"
+  cat << 'EOF' > "$pkgdir/usr/bin/lastwave-desktop"
+#!/bin/sh
+export LD_LIBRARY_PATH="/usr/lib/lastwave-desktop${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /usr/lib/lastwave-desktop/lastwave "$@"
+EOF
+  echo "2
+  "
+  chmod 755 "$pkgdir/usr/bin/lastwave-desktop"
+  ln -s lastwave-desktop "$pkgdir/usr/bin/lastwave"
+
+  install -Dm644 "src-tauri/icons/icon.png" \
+    "$pkgdir/usr/share/icons/hicolor/512x512/apps/lastwave-desktop.png"
+
+  install -dm755 "$pkgdir/usr/share/applications"
+  cat << 'EOF' > "$pkgdir/usr/share/applications/lastwave-desktop.desktop"
+[Desktop Entry]
+Name=LastWave
+Comment=YouTube Music Desktop Client (CEF)
+Exec=lastwave-desktop %U
+Icon=lastwave-desktop
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Music;Player;
+StartupWMClass=lastwave
+EOF
+}

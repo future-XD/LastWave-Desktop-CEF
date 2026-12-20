@@ -28,3 +28,8 @@ src-tauri/resources/libmpv/
 
 # Generated release updater manifest
 /latest.json
+
+# Arch packaging build outputs
+lastwave-pkg/pkg/
+lastwave-pkg/src/
+lastwave-pkg/*.pkg.tar.zst

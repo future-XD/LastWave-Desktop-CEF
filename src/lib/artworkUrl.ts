@@ -152,6 +152,6 @@ export function ytimgSdUrl(raw: string): string {
 export function localArtworkUrl(url: string): string {
   const m = /[\\/]local_art[\\/]([0-9a-f]+\.(?:jpg|png))$/i.exec(url);
   if (!m) return url;
-  const windows = typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent);
-  return windows ? `http://lwart.localhost/${m[1]}` : `lwart://localhost/${m[1]}`;
+  const macos = typeof navigator !== 'undefined' && /Macintosh|Mac OS X/.test(navigator.userAgent);
+  return macos ? `lwart://localhost/${m[1]}` : `http://lwart.localhost/${m[1]}`;
 }

@@ -776,7 +776,7 @@ pub async fn app_release_memory(window: WebviewWindow) {
 }
 
 #[tauri::command]
-pub fn window_set_mini_mode(
+pub async fn window_set_mini_mode(
     state: State<'_, AppState>,
     window: WebviewWindow,
     enabled: bool,

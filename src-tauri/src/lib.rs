@@ -533,8 +533,6 @@ pub fn apply_linux_wayland_webkit_workaround() {
 pub fn run() {
     #[cfg(target_os = "linux")]
     {
-        apply_linux_wayland_webkit_workaround();
-        gtk::init().expect("failed to initialize GTK");
         unsafe {
             libc::setlocale(libc::LC_NUMERIC, b"C\0".as_ptr().cast());
         }
@@ -560,7 +558,12 @@ pub fn run() {
     let wake_port_path = instance_port_path(&support_dir);
 
     let local_art_dir = support_dir.join("local_art");
-    let app = tauri::Builder::default()
+    #[cfg(target_os = "linux")]
+    let builder = tauri::Builder::default().runtime(tauri_runtime_cef::Cef::default());
+    #[cfg(not(target_os = "linux"))]
+    let builder = tauri::Builder::default().runtime(tauri_runtime_wry::Wry::default());
+
+    let app = builder
         .plugin(tauri_plugin_opener::init())
         // Covers pulled out of local files live in local_art/; the webview can't load raw paths.
         .register_uri_scheme_protocol("lwart", move |_ctx, request| {
